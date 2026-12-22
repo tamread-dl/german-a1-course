@@ -64,12 +64,7 @@ h1 .hl::after{content:"";position:absolute;right:0;left:0;bottom:6px;height:12px
 .search{display:flex;align-items:center;gap:10px;background:#fbf9f3;border:1.5px solid var(--line);border-radius:14px;padding:4px 14px}
 .search:focus-within{border-color:var(--gold)}
 .search input{flex:1;border:0;background:transparent;font-family:inherit;font-size:17px;padding:11px 0;outline:none;color:var(--ink)}
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-.chip-btn{border:1.5px solid var(--line);background:#fff;color:var(--ink);font-family:inherit;font-weight:800;
-  font-size:14.5px;border-radius:999px;padding:8px 16px;cursor:pointer;transition:all .15s}
-.chip-btn:hover{border-color:var(--gold)}
-.chip-btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.filters .spacer{flex:1}
+.toolbar-actions{display:flex;justify-content:flex-end;margin-top:8px}
 .link-btn{background:none;border:0;font-family:inherit;font-weight:800;font-size:14.5px;color:var(--teal);cursor:pointer;padding:8px 4px}
 
 /* ---------- Sections ---------- */
@@ -158,13 +153,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;padding:34px 0 0;lin
 
   <div class="toolbar">
     <label class="search">🔍<input type="search" id="q" placeholder="ابحث عن درس أو محاضرة..."></label>
-    <div class="filters" id="filters">
-      <button class="chip-btn on" data-f="all">الكل</button>
-      <button class="chip-btn" data-f="youtube">▶ فيديوهات</button>
-      <button class="chip-btn" data-f="drive">📄 ملفات</button>
-      <button class="chip-btn" data-f="external">🔗 روابط وتدريبات</button>
-      <button class="chip-btn" data-f="todo">⏳ لسه مخلصش</button>
-      <span class="spacer"></span>
+    <div class="toolbar-actions">
       <button class="link-btn" id="toggleAll">افتح الكل</button>
     </div>
   </div>
@@ -185,7 +174,7 @@ const isBook=s=>s.includes('Books');
 const lessons=DATA.lessons.filter(l=>!isBook(l.section));
 const books=DATA.lessons.filter(l=>isBook(l.section));
 const sessionVideos=lessons.reduce((n,l)=>n+(l.parts?l.parts.length:0),0);
-let filter='all', query='';
+let query='';
 const openSecs=new Set([DATA.sections[0]]);
 const COLORS=['#12263a','#0e7c7b','#d64541','#b8860b','#5b5bd6','#c2185b','#2e7d32','#6a4c93','#00838f','#ad1457'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -237,16 +226,11 @@ function lessonEl(l,book,num){
     d.classList.toggle('done',done.has(l.id));
     cb.textContent=done.has(l.id)?'✓':'';
     save(); updateSectionBars();
-    if(filter==='todo'&&done.has(l.id))render();
   };
   return d;
 }
 function matches(l){
-  if(query&&!l.title.toLowerCase().includes(query))return false;
-  if(filter==='all')return true;
-  if(filter==='todo')return !done.has(l.id)&&!isBook(l.section);
-  if(filter==='youtube')return l.kind==='youtube'||!!l.parts;
-  return l.kind===filter;
+  return !query||l.title.toLowerCase().includes(query);
 }
 function updateSectionBars(){
   document.querySelectorAll('.section').forEach(sec=>{
@@ -268,7 +252,7 @@ function render(){
     if(!items.length)continue;
     shown+=items.length;
     const book=isBook(sec);
-    const open=!!query||filter!=='all'||openSecs.has(sec);
+    const open=!!query||openSecs.has(sec);
     const card=document.createElement('section');
     card.className='section'+(open?' open':''); card.dataset.section=sec;
     if(book)card.id='books';
@@ -293,16 +277,10 @@ function render(){
     };
     app.appendChild(card);
   }
-  if(!shown)app.innerHTML=`<div class="empty"><div class="big">🔎</div><h3>مفيش نتائج</h3><p>جرّب كلمة تانية أو غيّر الفلتر.</p></div>`;
+  if(!shown)app.innerHTML=`<div class="empty"><div class="big">🔎</div><h3>مفيش نتائج</h3><p>جرّب كلمة تانية.</p></div>`;
   renderProgress();
 }
 document.getElementById('q').oninput=e=>{query=e.target.value.trim().toLowerCase();render();};
-document.getElementById('filters').addEventListener('click',e=>{
-  const b=e.target.closest('[data-f]'); if(!b)return;
-  filter=b.dataset.f;
-  document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));
-  render();
-});
 let allOpen=false;
 document.getElementById('toggleAll').onclick=e=>{
   allOpen=!allOpen;
@@ -311,8 +289,7 @@ document.getElementById('toggleAll').onclick=e=>{
   render();
 };
 document.getElementById('resume').onclick=()=>{
-  filter='all'; query=''; document.getElementById('q').value='';
-  document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
+  query=''; document.getElementById('q').value='';
   const next=lessons.find(l=>!done.has(l.id));
   if(!next){render();window.scrollTo({top:0,behavior:'smooth'});return;}
   openSecs.add(next.section); render();
