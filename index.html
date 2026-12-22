@@ -79,19 +79,6 @@ h1 .hl{color:#7ef0e2}
 .part{text-decoration:none;text-align:center;font-weight:900;font-size:14.5px;color:var(--ink);background:#f2f8fd;border:1.5px solid var(--line);border-radius:14px;padding:11px 6px;transition:all .15s}
 .part:hover{border-color:var(--coral);color:#c73e33;transform:translateY(-2px);box-shadow:var(--shadow)}
 .part small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
-button.open-btn{border:0;cursor:pointer;font-family:inherit}
-button.part{cursor:pointer;font-family:inherit}
-.part.active{border-color:var(--coral);background:#ffe9e6;color:#c73e33}
-.embed-slot{width:100%}.embed-slot:empty{display:none}
-.embed-box{margin:6px 0 4px;border-radius:16px;overflow:hidden;background:#000;box-shadow:var(--shadow);border:1px solid var(--line)}
-.embed-box iframe{display:block;width:100%;border:0}
-.embed-box.yt iframe{aspect-ratio:16/9}
-.embed-box.drive{background:#fff}
-.embed-box.drive iframe{height:min(75vh,720px);min-height:440px}
-.embed-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 14px;background:#f2f8fd;font-weight:900;font-size:14px}
-.embed-bar a{color:var(--teal);text-decoration:none}
-.embed-bar a:hover{text-decoration:underline}
-.embed-close{background:none;border:0;font-family:inherit;font-weight:900;cursor:pointer;color:#c73e33;font-size:14px}
 .books-note{margin:0;padding:14px 20px 4px;color:var(--muted);font-weight:800;line-height:1.8}
 .empty{text-align:center;padding:64px 20px;color:var(--muted)}
 .empty .big{font-size:52px}.empty h3{color:var(--ink);margin:10px 0 4px;font-weight:900}
@@ -182,35 +169,6 @@ function kindTag(l){
 function openLabel(l){
   return l.kind==='drive'?'📄 افتح الملف':l.kind==='youtube'?'▶ شغّل المحاضرة':'🔗 افتح الرابط';
 }
-function ytEmbed(url){
-  const list=(url.match(/[?&]list=([\w-]+)/)||[])[1];
-  const id=(url.match(/[?&]v=([\w-]+)/)||[])[1];
-  if(id)return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
-  if(list)return `https://www.youtube-nocookie.com/embed/videoseries?list=${list}&autoplay=1&rel=0`;
-  return null;
-}
-function driveEmbed(url){
-  const id=(url.match(/\/file\/d\/([\w-]+)/)||[])[1];
-  return id?`https://drive.google.com/file/d/${id}/preview`:null;
-}
-function closeEmbeds(except){
-  document.querySelectorAll('.embed-slot').forEach(slot=>{
-    if(slot!==except&&slot.innerHTML){slot.innerHTML='';delete slot.dataset.src;}
-  });
-  document.querySelectorAll('.part.active').forEach(b=>b.classList.remove('active'));
-  document.querySelectorAll('[data-embed-btn]').forEach(b=>{
-    if(b.dataset.openLabel)b.innerHTML=b.dataset.openLabel;
-  });
-}
-// Lazy: iframe is only created on first click; clicking again removes it (stops playback).
-function toggleEmbed(slot,src,kind,extUrl,extLabel){
-  if(slot.dataset.src===src){slot.innerHTML='';delete slot.dataset.src;return false;}
-  closeEmbeds(slot);
-  slot.dataset.src=src;
-  slot.innerHTML=`<div class="embed-box ${kind}"><iframe src="${esc(src)}" title="مشغّل" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="embed-bar"><a target="_blank" rel="noopener" href="${esc(extUrl)}">${extLabel}</a><button type="button" class="embed-close">✕ اقفل</button></div></div>`;
-  slot.querySelector('.embed-close').onclick=()=>{closeEmbeds(null);};
-  return true;
-}
 function lessonEl(l,book,num){
   const d=document.createElement('div');
   d.className='lesson'+(done.has(l.id)?' done':''); d.dataset.id=l.id;
@@ -218,15 +176,10 @@ function lessonEl(l,book,num){
   if(!book)h+=`<button class="check" title="علّم كمُنجز" aria-label="إنجاز">${done.has(l.id)?'✓':''}</button>`;
   h+=`<div class="lesson-main"><div class="lesson-title">${esc(l.title)}</div>
       <div class="meta"><span class="tag">#${num}</span>${kindTag(l)}${l.type?`<span class="tag">${esc(l.type)}</span>`:''}</div></div>`;
-  const yt=!l.parts&&l.kind==='youtube'?ytEmbed(l.link||''):null;
-  const dr=!l.parts&&l.kind==='drive'?driveEmbed(l.link||''):null;
-  if(yt)h+=`<button type="button" class="open-btn" data-embed-btn data-open-label="▶ شغّل المحاضرة">▶ شغّل المحاضرة</button>`;
-  else if(dr)h+=`<button type="button" class="open-btn" data-embed-btn data-open-label="${book?'📖 افتح الكتاب':'📄 افتح الملف'}">${book?'📖 افتح الكتاب':'📄 افتح الملف'}</button>`;
-  else if(l.link&&!l.parts)h+=`<a class="open-btn" target="_blank" rel="noopener" href="${esc(l.link)}">${book?'📖 افتح الكتاب':openLabel(l)}</a>`;
+  if(l.link&&!l.parts)h+=`<a class="open-btn" target="_blank" rel="noopener noreferrer" href="${esc(l.link)}">${book?'📖 افتح الكتاب':openLabel(l)}</a>`;
   if(!l.link&&!l.parts)h+=`<span class="pending">⏳ الملف لسه بيترفع على Drive</span>`;
-  if(yt||dr||l.parts)h+=`<div class="embed-slot"></div>`;
   if(l.parts)h+=`<div class="parts">${l.parts.map((u,i)=>
-    `<button type="button" class="part" data-part="${i}">▶ الجزء ${i+1}<small>من ${l.parts.length}</small></button>`).join('')}</div>`;
+    `<a class="part" target="_blank" rel="noopener noreferrer" href="${esc(u)}">▶ الجزء ${i+1}<small>من ${l.parts.length}</small></a>`).join('')}</div>`;
   d.innerHTML=h;
   const cb=d.querySelector('.check');
   if(cb)cb.onclick=()=>{
@@ -235,22 +188,6 @@ function lessonEl(l,book,num){
     cb.textContent=done.has(l.id)?'✓':'';
     save(); updateSectionBars();
   };
-  const slot=d.querySelector('.embed-slot');
-  const eb=d.querySelector('[data-embed-btn]');
-  if(eb&&slot)eb.onclick=()=>{
-    const isYt=l.kind==='youtube';
-    const opened=toggleEmbed(slot,isYt?ytEmbed(l.link):driveEmbed(l.link),isYt?'yt':'drive',l.link,isYt?'↗ افتح على يوتيوب':'↗ افتح على Drive');
-    eb.innerHTML=opened?(isYt?'✕ اقفل الفيديو':'✕ اقفل الملف'):eb.dataset.openLabel;
-    if(opened)slot.scrollIntoView({behavior:'smooth',block:'nearest'});
-  };
-  d.querySelectorAll('.part').forEach(btn=>{
-    btn.onclick=()=>{
-      const u=l.parts[+btn.dataset.part];
-      const opened=toggleEmbed(slot,ytEmbed(u),'yt',u,'↗ افتح على يوتيوب');
-      btn.classList.toggle('active',opened);
-      if(opened)slot.scrollIntoView({behavior:'smooth',block:'nearest'});
-    };
-  });
   return d;
 }
 function matches(l){
